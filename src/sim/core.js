@@ -8,6 +8,7 @@ import {
   minSlotCount,
   speciesCount
 } from "./config.js";
+import { buildSpatialIndex, visitSpatialIndex } from "./spatial-index.js";
 
 export const SIDE_NAMES = ["Front", "Left", "Right"];
 export const SIDE_ANGLES = Array.from(
@@ -740,71 +741,6 @@ function clampPointToWorld(x, y, world) {
 
 function spatialKey(cellX, cellY) {
   return `${cellX}:${cellY}`;
-}
-
-function buildSpatialIndex(items, cellSize, world = null) {
-  const buckets = new Map();
-  for (const item of items) {
-    const cellX = Math.floor(item.x / cellSize);
-    const cellY = Math.floor(item.y / cellSize);
-    const key = spatialKey(cellX, cellY);
-    const bucket = buckets.get(key);
-    if (bucket) {
-      bucket.push(item);
-    } else {
-      buckets.set(key, [item]);
-    }
-  }
-  return { cellSize, buckets, world };
-}
-
-function visitSpatialIndex(index, x, y, radius, visitor) {
-  if (!index) {
-    return;
-  }
-
-  const world = index.world;
-  const xCenters = [x];
-  const yCenters = [y];
-  if (world) {
-    if (x - radius < 0) {
-      xCenters.push(x + world.width);
-    }
-    if (x + radius > world.width) {
-      xCenters.push(x - world.width);
-    }
-    if (y - radius < 0) {
-      yCenters.push(y + world.height);
-    }
-    if (y + radius > world.height) {
-      yCenters.push(y - world.height);
-    }
-  }
-
-  const seen = new Set();
-  for (const centerY of yCenters) {
-    const minCellY = Math.floor((centerY - radius) / index.cellSize);
-    const maxCellY = Math.floor((centerY + radius) / index.cellSize);
-    for (const centerX of xCenters) {
-      const minCellX = Math.floor((centerX - radius) / index.cellSize);
-      const maxCellX = Math.floor((centerX + radius) / index.cellSize);
-      for (let cellY = minCellY; cellY <= maxCellY; cellY += 1) {
-        for (let cellX = minCellX; cellX <= maxCellX; cellX += 1) {
-          const bucket = index.buckets.get(spatialKey(cellX, cellY));
-          if (!bucket) {
-            continue;
-          }
-          for (const item of bucket) {
-            if (seen.has(item.id)) {
-              continue;
-            }
-            seen.add(item.id);
-            visitor(item);
-          }
-        }
-      }
-    }
-  }
 }
 
 function buildOrganismSpatialIndex(simulation) {
